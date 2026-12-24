@@ -1,12 +1,13 @@
 -- Roda ao iniciar o servidor. Só acrescenta; não apaga dados.
+CREATE SCHEMA IF NOT EXISTS controle_mesas;
 -- Tabelas base, para o app subir em um banco vazio. Tabelas que já existem não são alteradas.
-CREATE TABLE IF NOT EXISTS public.mesas (
+CREATE TABLE IF NOT EXISTS controle_mesas.mesas (
   id serial PRIMARY KEY,
   numero text NOT NULL,
   status text NOT NULL DEFAULT 'livre' CHECK (status IN ('livre', 'ocupada')),
   criado_em timestamptz NOT NULL DEFAULT now()
 );
-CREATE TABLE IF NOT EXISTS public.produtos (
+CREATE TABLE IF NOT EXISTS controle_mesas.produtos (
   id serial PRIMARY KEY,
   nome text NOT NULL,
   categoria text NOT NULL DEFAULT 'geral',
@@ -14,9 +15,9 @@ CREATE TABLE IF NOT EXISTS public.produtos (
   estoque int NOT NULL DEFAULT 0 CHECK (estoque >= 0),
   criado_em timestamptz NOT NULL DEFAULT now()
 );
-CREATE TABLE IF NOT EXISTS public.vendas (
+CREATE TABLE IF NOT EXISTS controle_mesas.vendas (
   id serial PRIMARY KEY,
-  mesa_id int REFERENCES public.mesas(id),
+  mesa_id int REFERENCES controle_mesas.mesas(id),
   itens jsonb NOT NULL,
   total numeric(10,2) NOT NULL,
   criado_em timestamptz NOT NULL DEFAULT now()
@@ -24,47 +25,47 @@ CREATE TABLE IF NOT EXISTS public.vendas (
 -- O total da mesa é calculado pelo banco. Só é criado junto com a tabela nova.
 DO $$
 BEGIN
-  IF to_regclass('public.mesas_estado') IS NULL THEN
-    CREATE TABLE public.mesas_estado (
-      mesa_id int PRIMARY KEY REFERENCES public.mesas(id) ON DELETE CASCADE,
+  IF to_regclass('controle_mesas.mesas_estado') IS NULL THEN
+    CREATE TABLE controle_mesas.mesas_estado (
+      mesa_id int PRIMARY KEY REFERENCES controle_mesas.mesas(id) ON DELETE CASCADE,
       itens jsonb NOT NULL DEFAULT '[]'::jsonb,
       total numeric(10,2) NOT NULL DEFAULT 0,
       atualizado_em timestamptz NOT NULL DEFAULT now()
     );
-    CREATE FUNCTION public.atualiza_total_mesa() RETURNS trigger LANGUAGE plpgsql AS $f$
+    CREATE FUNCTION controle_mesas.atualiza_total_mesa() RETURNS trigger LANGUAGE plpgsql AS $f$
     BEGIN
       SELECT COALESCE(SUM((i->>'quantidade')::numeric * (i->>'preco')::numeric), 0)
       INTO NEW.total FROM jsonb_array_elements(NEW.itens) AS i;
       RETURN NEW;
     END $f$;
-    CREATE TRIGGER trg_atualiza_total_mesa BEFORE INSERT OR UPDATE ON public.mesas_estado
-      FOR EACH ROW EXECUTE FUNCTION public.atualiza_total_mesa();
+    CREATE TRIGGER trg_atualiza_total_mesa BEFORE INSERT OR UPDATE ON controle_mesas.mesas_estado
+      FOR EACH ROW EXECUTE FUNCTION controle_mesas.atualiza_total_mesa();
   END IF;
 END $$;
 
-CREATE TABLE IF NOT EXISTS public.empresas (
+CREATE TABLE IF NOT EXISTS controle_mesas.empresas (
   id serial PRIMARY KEY,
   nome text NOT NULL
 );
-CREATE TABLE IF NOT EXISTS public.usuarios (
+CREATE TABLE IF NOT EXISTS controle_mesas.usuarios (
   id serial PRIMARY KEY,
-  empresa_id int NOT NULL REFERENCES public.empresas(id),
+  empresa_id int NOT NULL REFERENCES controle_mesas.empresas(id),
   nome text NOT NULL,
   login text NOT NULL UNIQUE,
   senha text NOT NULL,
   papel text NOT NULL CHECK (papel IN ('admin', 'garcom'))
 );
-CREATE TABLE IF NOT EXISTS public.sessoes (
+CREATE TABLE IF NOT EXISTS controle_mesas.sessoes (
   token_hash text PRIMARY KEY,
-  usuario_id int NOT NULL REFERENCES public.usuarios(id) ON DELETE CASCADE,
+  usuario_id int NOT NULL REFERENCES controle_mesas.usuarios(id) ON DELETE CASCADE,
   expira_em timestamptz NOT NULL
 );
 
-ALTER TABLE public.mesas ADD COLUMN IF NOT EXISTS empresa_id int REFERENCES public.empresas(id);
-ALTER TABLE public.mesas ADD COLUMN IF NOT EXISTS ativa boolean NOT NULL DEFAULT true;
-ALTER TABLE public.produtos ADD COLUMN IF NOT EXISTS empresa_id int REFERENCES public.empresas(id);
-ALTER TABLE public.vendas ADD COLUMN IF NOT EXISTS empresa_id int REFERENCES public.empresas(id);
-ALTER TABLE public.vendas ADD COLUMN IF NOT EXISTS pagamento text;
+ALTER TABLE controle_mesas.mesas ADD COLUMN IF NOT EXISTS empresa_id int REFERENCES controle_mesas.empresas(id);
+ALTER TABLE controle_mesas.mesas ADD COLUMN IF NOT EXISTS ativa boolean NOT NULL DEFAULT true;
+ALTER TABLE controle_mesas.produtos ADD COLUMN IF NOT EXISTS empresa_id int REFERENCES controle_mesas.empresas(id);
+ALTER TABLE controle_mesas.vendas ADD COLUMN IF NOT EXISTS empresa_id int REFERENCES controle_mesas.empresas(id);
+ALTER TABLE controle_mesas.vendas ADD COLUMN IF NOT EXISTS pagamento text;
 
 -- O número da mesa passa a ser único por empresa, e não no banco inteiro.
 DO $$
@@ -75,14 +76,14 @@ BEGIN
     FROM pg_index i
     JOIN pg_attribute a ON a.attrelid = i.indrelid AND a.attnum = i.indkey[0]
     LEFT JOIN pg_constraint c ON c.conindid = i.indexrelid AND c.contype = 'u'
-    WHERE i.indrelid = 'public.mesas'::regclass AND i.indisunique AND NOT i.indisprimary
+    WHERE i.indrelid = 'controle_mesas.mesas'::regclass AND i.indisunique AND NOT i.indisprimary
       AND i.indnatts = 1 AND a.attname = 'numero'
   LOOP
     IF r.conname IS NOT NULL THEN
-      EXECUTE format('ALTER TABLE public.mesas DROP CONSTRAINT %I', r.conname);
+      EXECUTE format('ALTER TABLE controle_mesas.mesas DROP CONSTRAINT %I', r.conname);
     ELSE
       EXECUTE format('DROP INDEX %s', r.indice);
     END IF;
   END LOOP;
 END $$;
-CREATE UNIQUE INDEX IF NOT EXISTS mesas_empresa_numero ON public.mesas (empresa_id, numero);
+CREATE UNIQUE INDEX IF NOT EXISTS mesas_empresa_numero ON controle_mesas.mesas (empresa_id, numero);
