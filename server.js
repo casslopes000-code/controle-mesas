@@ -64,12 +64,12 @@ const opcoesCookie = (req) => ({ httpOnly: true, sameSite: 'strict', secure: req
 async function buscarUsuario(id) {
   const { rows } = await pool.query(
     `SELECT u.id, u.nome, u.papel, u.empresa_id, e.nome AS empresa
-     FROM public.usuarios u JOIN public.empresas e ON e.id = u.empresa_id WHERE u.id = $1`, [id]);
+     FROM controle_mesas.usuarios u JOIN controle_mesas.empresas e ON e.id = u.empresa_id WHERE u.id = $1`, [id]);
   return rows[0];
 }
 async function abrirSessao(req, res, usuarioId) {
   const token = crypto.randomBytes(32).toString('hex');
-  await pool.query(`INSERT INTO public.sessoes VALUES ($1, $2, now() + interval '12 hours')`, [sha(token), usuarioId]);
+  await pool.query(`INSERT INTO controle_mesas.sessoes VALUES ($1, $2, now() + interval '12 hours')`, [sha(token), usuarioId]);
   res.cookie('sessao', token, { ...opcoesCookie(req), maxAge: 12 * 60 * 60 * 1000 });
   res.json(await buscarUsuario(usuarioId));
 }
@@ -90,7 +90,7 @@ async function inserirUsuario(db, empresaId, dados, papel) {
   const senha = String(dados.senha ?? '');
   if (!nome || !login || senha.length < 8) throw Object.assign(new Error('Preencha nome, usuário e senha de 8 ou mais caracteres'), { status: 400 });
   const { rows } = await db.query(
-    `INSERT INTO public.usuarios (empresa_id, nome, login, senha, papel) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
+    `INSERT INTO controle_mesas.usuarios (empresa_id, nome, login, senha, papel) VALUES ($1, $2, $3, $4, $5) RETURNING id`,
     [empresaId, nome, login, await criarSenha(senha), papel]);
   return rows[0].id;
 }
@@ -98,18 +98,18 @@ async function inserirUsuario(db, empresaId, dados, papel) {
 async function criarMesa(db, empresaId) {
   // Reativa uma mesa removida antes; senão cria a próxima.
   const volta = await db.query(
-    `UPDATE public.mesas SET ativa = true, status = 'livre'
-     WHERE id = (SELECT id FROM public.mesas WHERE empresa_id = $1 AND NOT ativa ORDER BY id LIMIT 1)
+    `UPDATE controle_mesas.mesas SET ativa = true, status = 'livre'
+     WHERE id = (SELECT id FROM controle_mesas.mesas WHERE empresa_id = $1 AND NOT ativa ORDER BY id LIMIT 1)
      RETURNING id`, [empresaId]);
   if (volta.rowCount) return;
   const { rows } = await db.query(
     `SELECT COALESCE(MAX(NULLIF(regexp_replace(numero::text, '\D', '', 'g'), '')::int), 0) + 1 AS n
-     FROM public.mesas WHERE empresa_id = $1`, [empresaId]);
+     FROM controle_mesas.mesas WHERE empresa_id = $1`, [empresaId]);
   const mesa = await db.query(
-    `INSERT INTO public.mesas (numero, status, empresa_id) VALUES ($1, 'livre', $2) RETURNING id`,
+    `INSERT INTO controle_mesas.mesas (numero, status, empresa_id) VALUES ($1, 'livre', $2) RETURNING id`,
     [String(rows[0].n), empresaId]);
   await db.query(
-    `INSERT INTO public.mesas_estado (mesa_id, itens, total) VALUES ($1, '[]'::jsonb, 0) ON CONFLICT (mesa_id) DO NOTHING`,
+    `INSERT INTO controle_mesas.mesas_estado (mesa_id, itens, total) VALUES ($1, '[]'::jsonb, 0) ON CONFLICT (mesa_id) DO NOTHING`,
     [mesa.rows[0].id]);
 }
 
@@ -135,16 +135,16 @@ app.post('/api/empresas', limitar, async (req, res) => {
   if (!nome) return res.status(400).json({ error: 'Informe o nome da empresa' });
 
   const usuarioId = await transacao(async (db) => {
-    await db.query('LOCK TABLE public.empresas IN EXCLUSIVE MODE');
-    const primeira = (await db.query('SELECT 1 FROM public.empresas LIMIT 1')).rowCount === 0;
-    const empresaId = (await db.query('INSERT INTO public.empresas (nome) VALUES ($1) RETURNING id', [nome])).rows[0].id;
+    await db.query('LOCK TABLE controle_mesas.empresas IN EXCLUSIVE MODE');
+    const primeira = (await db.query('SELECT 1 FROM controle_mesas.empresas LIMIT 1')).rowCount === 0;
+    const empresaId = (await db.query('INSERT INTO controle_mesas.empresas (nome) VALUES ($1) RETURNING id', [nome])).rows[0].id;
     // A primeira empresa fica com as mesas, produtos e vendas que já existiam.
     if (primeira) {
       for (const tabela of ['mesas', 'produtos', 'vendas']) {
-        await db.query(`UPDATE public.${tabela} SET empresa_id = $1 WHERE empresa_id IS NULL`, [empresaId]);
+        await db.query(`UPDATE controle_mesas.${tabela} SET empresa_id = $1 WHERE empresa_id IS NULL`, [empresaId]);
       }
     }
-    const temMesas = (await db.query('SELECT 1 FROM public.mesas WHERE empresa_id = $1 LIMIT 1', [empresaId])).rowCount > 0;
+    const temMesas = (await db.query('SELECT 1 FROM controle_mesas.mesas WHERE empresa_id = $1 LIMIT 1', [empresaId])).rowCount > 0;
     if (!temMesas) for (let i = 0; i < 10; i++) await criarMesa(db, empresaId);
     return inserirUsuario(db, empresaId, req.body, 'admin');
   });
@@ -152,7 +152,7 @@ app.post('/api/empresas', limitar, async (req, res) => {
 });
 
 app.post('/api/login', limitar, async (req, res) => {
-  const { rows } = await pool.query('SELECT id, senha FROM public.usuarios WHERE login = $1', [campo(req.body?.usuario).toLowerCase()]);
+  const { rows } = await pool.query('SELECT id, senha FROM controle_mesas.usuarios WHERE login = $1', [campo(req.body?.usuario).toLowerCase()]);
   if (!rows[0] || !await senhaConfere(String(req.body?.senha ?? ''), rows[0].senha)) {
     return res.status(401).json({ error: 'Usuário ou senha incorretos' });
   }
@@ -163,7 +163,7 @@ app.post('/api/login', limitar, async (req, res) => {
 app.use('/api', async (req, res, next) => {
   const token = lerToken(req);
   const { rows } = token
-    ? await pool.query('SELECT usuario_id FROM public.sessoes WHERE token_hash = $1 AND expira_em > now()', [sha(token)])
+    ? await pool.query('SELECT usuario_id FROM controle_mesas.sessoes WHERE token_hash = $1 AND expira_em > now()', [sha(token)])
     : { rows: [] };
   if (!rows[0]) return res.status(401).json({ error: 'Faça login' });
   req.usuario = await buscarUsuario(rows[0].usuario_id);
@@ -177,12 +177,12 @@ const soAdmin = (req, res, next) =>
 app.get('/api/eu', (req, res) => res.json(req.usuario));
 
 app.post('/api/logout', async (req, res) => {
-  await pool.query('DELETE FROM public.sessoes WHERE token_hash = $1', [sha(lerToken(req))]);
+  await pool.query('DELETE FROM controle_mesas.sessoes WHERE token_hash = $1', [sha(lerToken(req))]);
   res.clearCookie('sessao', opcoesCookie(req)).json({ ok: true });
 });
 
 app.get('/api/equipe', soAdmin, async (req, res) => {
-  const { rows } = await pool.query('SELECT id, nome, login, papel FROM public.usuarios WHERE empresa_id = $1 ORDER BY nome', [req.empresa]);
+  const { rows } = await pool.query('SELECT id, nome, login, papel FROM controle_mesas.usuarios WHERE empresa_id = $1 ORDER BY nome', [req.empresa]);
   res.json(rows);
 });
 app.post('/api/equipe', soAdmin, async (req, res) => {
@@ -192,7 +192,7 @@ app.post('/api/equipe', soAdmin, async (req, res) => {
 app.delete('/api/equipe/:id', soAdmin, async (req, res) => {
   const id = Number(req.params.id);
   if (id === req.usuario.id) return res.status(400).json({ error: 'Você não pode excluir o próprio login' });
-  await pool.query('DELETE FROM public.usuarios WHERE id = $1 AND empresa_id = $2', [id, req.empresa]);
+  await pool.query('DELETE FROM controle_mesas.usuarios WHERE id = $1 AND empresa_id = $2', [id, req.empresa]);
   res.json({ ok: true });
 });
 
@@ -208,8 +208,8 @@ app.get('/api/mesas', async (req, res) => {
         COALESCE(me.itens, '[]'::jsonb) AS itens,
         COALESCE(me.total, 0)::numeric(10,2) AS total,
         me.atualizado_em
-      FROM public.mesas m
-      LEFT JOIN public.mesas_estado me ON me.mesa_id = m.id
+      FROM controle_mesas.mesas m
+      LEFT JOIN controle_mesas.mesas_estado me ON me.mesa_id = m.id
       WHERE m.empresa_id = $1 AND m.ativa
       ORDER BY m.id ASC
     `, [req.empresa]);
@@ -228,7 +228,7 @@ app.post('/api/mesas', soAdmin, async (req, res) => {
 app.delete('/api/mesas/:id', soAdmin, async (req, res) => {
   // A mesa só é desativada, para não mexer no histórico de vendas.
   const { rowCount } = await pool.query(
-    `UPDATE public.mesas SET ativa = false WHERE id = $1 AND empresa_id = $2 AND status = 'livre'`,
+    `UPDATE controle_mesas.mesas SET ativa = false WHERE id = $1 AND empresa_id = $2 AND status = 'livre'`,
     [Number(req.params.id), req.empresa]);
   if (!rowCount) return res.status(409).json({ error: 'Só é possível remover uma mesa livre' });
   res.json({ ok: true });
@@ -255,7 +255,7 @@ app.put('/api/mesas/:id', async (req, res) => {
     await client.query('BEGIN');
 
     const mesaRes = await client.query(
-      `UPDATE public.mesas
+      `UPDATE controle_mesas.mesas
        SET status = $1
        WHERE id = $2 AND empresa_id = $3 AND ativa
        RETURNING id, numero, status, criado_em`,
@@ -267,14 +267,14 @@ app.put('/api/mesas/:id', async (req, res) => {
       return res.status(404).json({ error: 'Mesa não encontrada' });
     }
 
-    const doCardapio = await client.query('SELECT id FROM public.produtos WHERE empresa_id = $1', [req.empresa]);
+    const doCardapio = await client.query('SELECT id FROM controle_mesas.produtos WHERE empresa_id = $1', [req.empresa]);
     if (itens.some((i) => !doCardapio.rows.some((p) => p.id === i.produto_id))) {
       await client.query('ROLLBACK');
       return res.status(404).json({ error: 'Produto não encontrado' });
     }
 
     const estadoRes = await client.query(
-      `INSERT INTO public.mesas_estado (mesa_id, itens, total, atualizado_em)
+      `INSERT INTO controle_mesas.mesas_estado (mesa_id, itens, total, atualizado_em)
        VALUES ($1, $2::jsonb, 0, CURRENT_TIMESTAMP)
        ON CONFLICT (mesa_id) DO UPDATE
        SET itens = EXCLUDED.itens,
@@ -304,7 +304,7 @@ app.get('/api/produtos', async (req, res) => {
   try {
     const { rows } = await pool.query(
       `SELECT id, nome, categoria, preco::numeric(10,2) AS preco, estoque, criado_em
-       FROM public.produtos
+       FROM controle_mesas.produtos
        WHERE empresa_id = $1
        ORDER BY nome ASC`,
       [req.empresa]
@@ -328,7 +328,7 @@ app.post('/api/produtos', soAdmin, async (req, res) => {
 
   try {
     const { rows } = await pool.query(
-      `INSERT INTO public.produtos (nome, categoria, preco, estoque, empresa_id)
+      `INSERT INTO controle_mesas.produtos (nome, categoria, preco, estoque, empresa_id)
        VALUES ($1, $2, $3, $4, $5)
        RETURNING id, nome, categoria, preco::numeric(10,2) AS preco, estoque, criado_em`,
       [nome, categoria, preco, estoque, req.empresa]
@@ -349,7 +349,7 @@ app.put('/api/produtos/:id', soAdmin, async (req, res) => {
     return res.status(400).json({ error: 'Dados de produto inválidos' });
   }
   const { rowCount } = await pool.query(
-    'UPDATE public.produtos SET nome = $1, categoria = $2, preco = $3, estoque = $4 WHERE id = $5 AND empresa_id = $6',
+    'UPDATE controle_mesas.produtos SET nome = $1, categoria = $2, preco = $3, estoque = $4 WHERE id = $5 AND empresa_id = $6',
     [nome, categoria, preco, estoque, Number(req.params.id), req.empresa]);
   if (!rowCount) return res.status(404).json({ error: 'Produto não encontrado' });
   res.json({ ok: true });
@@ -366,7 +366,7 @@ app.delete('/api/produtos/:id', soAdmin, async (req, res) => {
     await client.query('BEGIN');
 
     const delRes = await client.query(
-      `DELETE FROM public.produtos WHERE id = $1 AND empresa_id = $2 RETURNING id`,
+      `DELETE FROM controle_mesas.produtos WHERE id = $1 AND empresa_id = $2 RETURNING id`,
       [produtoId, req.empresa]
     );
 
@@ -377,7 +377,7 @@ app.delete('/api/produtos/:id', soAdmin, async (req, res) => {
 
     // Remove o produto de qualquer pedido aberto em mesas_estado
     await client.query(
-      `UPDATE public.mesas_estado me
+      `UPDATE controle_mesas.mesas_estado me
        SET itens = COALESCE((
          SELECT jsonb_agg(elem)
          FROM jsonb_array_elements(me.itens) AS elem
@@ -394,9 +394,9 @@ app.delete('/api/produtos/:id', soAdmin, async (req, res) => {
 
     // Libera mesas que ficaram sem itens após a remoção
     await client.query(
-      `UPDATE public.mesas m
+      `UPDATE controle_mesas.mesas m
        SET status = 'livre'
-       FROM public.mesas_estado me
+       FROM controle_mesas.mesas_estado me
        WHERE me.mesa_id = m.id
          AND jsonb_array_length(me.itens) = 0
          AND m.status <> 'livre'`
@@ -418,7 +418,7 @@ app.get('/api/vendas', soAdmin, async (req, res) => {
   try {
     const { rows } = await pool.query(
       `SELECT id, mesa_id, itens, total::numeric(10,2) AS total, pagamento, criado_em
-       FROM public.vendas
+       FROM controle_mesas.vendas
        WHERE empresa_id = $1
        ORDER BY criado_em DESC, id DESC`,
       [req.empresa]
@@ -442,7 +442,7 @@ app.post('/api/vendas', async (req, res) => {
 
     // Os itens vêm do banco e a mesa fica travada: dois aparelhos não fecham a mesma conta.
     const mesaRes = await client.query(
-      `SELECT me.itens FROM public.mesas m JOIN public.mesas_estado me ON me.mesa_id = m.id
+      `SELECT me.itens FROM controle_mesas.mesas m JOIN controle_mesas.mesas_estado me ON me.mesa_id = m.id
        WHERE m.id = $1 AND m.empresa_id = $2 FOR UPDATE`,
       [mesaId, req.empresa]);
     const itensSolicitados = normalizarItens(mesaRes.rows[0]?.itens);
@@ -459,7 +459,7 @@ app.post('/api/vendas', async (req, res) => {
     const ids = [...qtdPorProduto.keys()];
     const prodRes = await client.query(
       `SELECT id, nome, categoria, preco, estoque
-       FROM public.produtos
+       FROM controle_mesas.produtos
        WHERE id = ANY($1::int[]) AND empresa_id = $2
        ORDER BY id
        FOR UPDATE`,
@@ -495,7 +495,7 @@ app.post('/api/vendas', async (req, res) => {
       });
 
       await client.query(
-        `UPDATE public.produtos
+        `UPDATE controle_mesas.produtos
          SET estoque = estoque - $1
          WHERE id = $2`,
         [qtd, prod.id]
@@ -505,7 +505,7 @@ app.post('/api/vendas', async (req, res) => {
     const totalArredondado = Number(totalVenda.toFixed(2));
 
     const vendaRes = await client.query(
-      `INSERT INTO public.vendas (mesa_id, itens, total, empresa_id, pagamento)
+      `INSERT INTO controle_mesas.vendas (mesa_id, itens, total, empresa_id, pagamento)
        VALUES ($1, $2::jsonb, $3, $4, $5)
        RETURNING id, mesa_id, itens, total::numeric(10,2) AS total, criado_em`,
       [mesaId, JSON.stringify(itensConfirmados), totalArredondado, req.empresa, pagamento]
@@ -513,14 +513,14 @@ app.post('/api/vendas', async (req, res) => {
 
     if (mesaId && Number.isInteger(mesaId) && mesaId > 0) {
       await client.query(
-        `INSERT INTO public.mesas_estado (mesa_id, itens, total, atualizado_em)
+        `INSERT INTO controle_mesas.mesas_estado (mesa_id, itens, total, atualizado_em)
          VALUES ($1, '[]'::jsonb, 0, CURRENT_TIMESTAMP)
          ON CONFLICT (mesa_id) DO UPDATE
          SET itens = '[]'::jsonb, atualizado_em = CURRENT_TIMESTAMP`,
         [mesaId]
       );
       await client.query(
-        `UPDATE public.mesas SET status = 'livre' WHERE id = $1`,
+        `UPDATE controle_mesas.mesas SET status = 'livre' WHERE id = $1`,
         [mesaId]
       );
     }
@@ -546,7 +546,7 @@ app.get('/api/relatorios/bebidas', soAdmin, async (req, res) => {
           (elem->>'produto_id')::int AS produto_id,
           COALESCE((elem->>'quantidade')::int, 0) AS quantidade,
           COALESCE((elem->>'preco')::numeric, 0) AS preco
-        FROM public.vendas v
+        FROM controle_mesas.vendas v
         CROSS JOIN LATERAL jsonb_array_elements(v.itens) AS elem
       )
       SELECT
@@ -555,7 +555,7 @@ app.get('/api/relatorios/bebidas', soAdmin, async (req, res) => {
         p.categoria,
         COALESCE(SUM(iv.quantidade), 0)::int AS total_unidades,
         COALESCE(SUM(iv.quantidade * iv.preco), 0)::numeric(10,2) AS faturamento
-      FROM public.produtos p
+      FROM controle_mesas.produtos p
       LEFT JOIN itens_vendidos iv ON iv.produto_id = p.id
       WHERE p.empresa_id = $1 AND LOWER(p.categoria) IN ('bebida', 'bebidas')
       GROUP BY p.id, p.nome, p.categoria
