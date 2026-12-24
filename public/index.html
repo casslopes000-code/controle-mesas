@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Controle de Mesas</title>
+<script src="/compartilhado/tema.js"></script>
+<link rel="stylesheet" href="/compartilhado/estilo.css">
+<link rel="stylesheet" href="/login/login.css">
+<link rel="stylesheet" href="/mesas/mesas.css">
+<link rel="stylesheet" href="/produtos/produtos.css">
+
+</head>
+<body><div class="wrap">
+<header class="top"><div class="brand"><span>●</span> CONTROLE DE MESAS</div><div class="usuario"><span class="muted" id="quem">Painel de atendimento</span><button class="secondary" id="tema"></button><button class="secondary hidden" id="sair">Sair</button></div></header>
+<div id="entrada" class="hidden">
+<form id="entrar" class="panel"><h2>Entrar</h2>
+<label class="field">Usuário<input name="usuario" required autocomplete="username"></label>
+<label class="field">Senha<input name="senha" type="password" required autocomplete="current-password"></label>
+<button>Entrar</button></form>
+<details class="panel"><summary>Cadastrar nova empresa</summary>
+<form id="cadastro">
+<label class="field">Nome da empresa<input name="empresa" required></label>
+<label class="field">Seu nome<input name="nome" required></label>
+<label class="field">Usuário<input name="usuario" required></label>
+<label class="field">Senha (mínimo 8)<input name="senha" type="password" minlength="8" required autocomplete="new-password"></label>
+<label class="field">Código de cadastro<input name="codigo" required autocomplete="off"></label>
+<button>Cadastrar</button></form></details>
+</div>
+<div id="sistema" class="hidden">
+<nav class="tabs">
+<button class="active" data-tab="mesas">Mesas</button><button data-tab="produtos">Produtos</button><button data-tab="relatorios">Relatórios</button><button data-tab="equipe">Equipe</button>
+</nav>
+<section id="mesas">
+<div class="row"><h2>Mesas</h2><div class="counter admin"><button class="secondary" id="menosMesa">− Mesa</button><button id="maisMesa">+ Mesa</button></div></div>
+<div class="grid" id="tables"></div>
+</section>
+<section id="produtos" class="hidden">
+<div class="row"><h2>Cadastro de produtos</h2></div>
+<div class="panel"><div class="formgrid">
+<label class="field">Produto<input id="pname" placeholder="Ex.: Refrigerante"></label>
+<label class="field">Preço (R$)<input id="pprice" type="number" min="0" step=".01" placeholder="8,00"></label>
+<label class="field">Categoria<input id="pcat" list="categorias" placeholder="Bebidas"><datalist id="categorias"></datalist></label>
+<label class="field">Estoque<input id="pstock" type="number" min="0" step="1" value="0"></label>
+<button onclick="addProduct()">Cadastrar</button>
+</div></div><div id="productList"></div>
+</section>
+<section id="relatorios" class="hidden">
+<h2>Relatórios</h2><div class="panel row periodo"><label class="field">De<input type="date" id="de"></label><label class="field">Até<input type="date" id="ate"></label></div><div class="statgrid" id="stats"></div><div class="panel"><h3>Produtos mais vendidos</h3><div id="ranking"></div></div><div class="panel"><h3>Faturamento por dia</h3><div id="dias"></div></div><div class="panel"><h3>Formas de pagamento</h3><div id="pagamentos"></div></div><div class="panel"><h3>Bebidas (banco)</h3><div id="drinks"></div></div>
+<p class="note">Os relatórios consideram todas as contas fechadas e salvas no servidor.</p>
+</section>
+<section id="equipe" class="hidden">
+<h2>Equipe</h2>
+<form id="novoLogin" class="panel">
+<label class="field">Nome<input name="nome" required></label>
+<label class="field">Usuário<input name="usuario" required autocomplete="off"></label>
+<label class="field">Senha (mínimo 8)<input name="senha" type="password" minlength="8" required autocomplete="new-password"></label>
+<label class="field">Perfil<select name="papel"><option value="garcom">Garçom (só mesas)</option><option value="admin">Administrador</option></select></label>
+<button>Criar login</button></form>
+<div class="panel" id="equipeLista"></div>
+</section>
+<section id="detail" class="hidden">
+<div class="row"><button class="secondary" onclick="showTab('mesas')">← Voltar às mesas</button><span id="tableStatus" class="muted"></span></div>
+<div class="row"><h2 id="tableTitle">Mesa</h2><div class="counter"><select id="pagamento"><option>Pix</option><option>Dinheiro</option><option>Crédito</option><option>Débito</option></select><button class="danger" onclick="closeTable()">Fechar conta</button></div></div>
+<div class="panel"><h3>Cardápio</h3><div id="menu"></div></div>
+<div class="panel"><h3>Pedido da mesa</h3><div id="order"></div><div class="row" style="margin-top:14px"><b>Total</b><span class="total" id="total">R$ 0,00</span></div></div>
+</section>
+<p class="note">Os dados ficam salvos no servidor e a tela se atualiza a cada poucos segundos. </p>
+</div>
+<p class="note" id="aviso" role="alert" style="color:#ff6666"></p>
+</div>
+<script src="/compartilhado/api.js"></script>
+<script src="/mesas/mesas.js"></script>
+<script src="/produtos/produtos.js"></script>
+<script src="/relatorios/relatorios.js"></script>
+<script src="/equipe/equipe.js"></script>
+<script src="/login/login.js"></script>
+</body></html>

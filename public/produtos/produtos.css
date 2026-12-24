@@ -1,0 +1,4 @@
+.formgrid { grid-template-columns: 2fr 1fr 1fr 1fr auto; }
+.baixo { color: #f04444; font-weight: 700; }
+.periodo { justify-content: flex-start; flex-wrap: wrap; }
+@media (max-width: 650px) { .formgrid { grid-template-columns: 1fr 1fr; } }
