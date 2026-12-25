@@ -1,3 +1,4 @@
 .garcom .admin, .garcom .tabs button:not([data-tab="mesas"]) { display: none; }
 #pagamento { background: var(--bg); color: var(--txt); border: 1px solid var(--borda2); border-radius: 9px; padding: 10px; }
 @media (max-width: 650px) { #detail .row { flex-wrap: wrap; } }
+.servico { display: flex; justify-content: space-between; gap: 10px; margin-top: 14px; cursor: pointer; }

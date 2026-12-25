@@ -9,6 +9,18 @@ function renderReports() {
     periodo.forEach(x => g.set(chave(x), (g.get(chave(x)) || 0) + Number(x.total || 0)));
     return [...g].map(([n, v]) => `<div class="product"><b>${esc(n)}</b><b>${money(v)}</b></div>`).join('') || '<div class="empty">Sem vendas no período.</div>';
   };
+  const garcons = new Map();
+  periodo.forEach(x => {
+    const chave = x.garcom_id ?? '';
+    const g = garcons.get(chave) || { nome: x.garcom_nome || 'Não informado', contas: 0, total: 0, acrescimo: 0 };
+    g.contas++;
+    g.total += Number(x.total || 0);
+    g.acrescimo += Number(x.acrescimo || 0);
+    garcons.set(chave, g);
+  });
+  document.getElementById('garcons').innerHTML = [...garcons.values()].sort((a, b) => b.total - a.total).map(g =>
+    `<div class="product"><div><b>${esc(g.nome)}</b><small>${g.contas} ${g.contas === 1 ? 'conta' : 'contas'} · vendas ${money(g.total - g.acrescimo)} · 10%: ${money(g.acrescimo)}</small></div><b>${money(g.total)}</b></div>`
+  ).join('') || '<div class="empty">Sem vendas no período.</div>';
   document.getElementById('dias').innerHTML = somaPor(x => diaDe(x.criado_em).split('-').reverse().join('/'));
   document.getElementById('pagamentos').innerHTML = somaPor(x => x.pagamento || 'Não informado');
   const revenue = periodo.reduce((s, x) => s + Number(x.total || 0), 0);

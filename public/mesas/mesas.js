@@ -44,6 +44,7 @@ function renderTables() {
 function openTable(id) {
   showTab('detail');
   mesaAberta = id;
+  document.getElementById('acrescimo').checked = false;
   renderDetail();
   atualizar();
 }
@@ -99,8 +100,18 @@ function renderDetail() {
     return `<div class="product"><div><b>${esc(item.nome)}</b><small>${q} × ${money(preco)} = ${money(q * preco)}</small></div><div class="counter"><button class="secondary" onclick="changeQty(${id},-1)">−</button><b>${q}</b><button onclick="changeQty(${id},1)">+</button></div></div>`;
   }).join('') : '<div class="empty">Nenhum produto adicionado ainda.</div>';
 
-  document.getElementById('total').textContent = money(tableTotal(t));
+  const { acrescimo, total } = conta(t);
+  document.getElementById('valorAcrescimo').textContent = acrescimo ? money(acrescimo) : '';
+  document.getElementById('total').textContent = money(total);
 }
+
+function conta(t) {
+  const subtotal = tableTotal(t);
+  const acrescimo = document.getElementById('acrescimo').checked ? Math.round(Math.round(subtotal * 100) / 10) / 100 : 0;
+  return { acrescimo, total: subtotal + acrescimo };
+}
+
+document.getElementById('acrescimo').onchange = renderDetail;
 
 async function closeTable() {
   const mesa = mesaAberta;
@@ -110,10 +121,11 @@ async function closeTable() {
     alert('Esta mesa não tem itens.');
     return;
   }
-  if (!confirm(`Fechar a conta de ${money(tableTotal(t))}?`)) return;
+  if (!confirm(`Fechar a conta de ${money(conta(t).total)}?`)) return;
   const venda = await gravar(() => api('/api/vendas', 'POST', {
     mesa_id: mesa,
     pagamento: document.getElementById('pagamento').value,
+    acrescimo: document.getElementById('acrescimo').checked,
     itens: items.map(i => ({
       produto_id: Number(i.produto_id),
       nome: String(i.nome),
