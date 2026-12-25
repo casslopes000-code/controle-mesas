@@ -1,2 +1,2 @@
 # controle-mesas
-Versão Teste
+https://controle-mesas-production.up.railway.app/
