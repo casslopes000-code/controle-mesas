@@ -63,7 +63,7 @@ const opcoesCookie = (req) => ({ httpOnly: true, sameSite: 'strict', secure: req
 
 async function buscarUsuario(id) {
   const { rows } = await pool.query(
-    `SELECT u.id, u.nome, u.papel, u.empresa_id, e.nome AS empresa
+    `SELECT u.id, u.nome, u.papel, u.empresa_id, e.nome AS empresa, e.cores
      FROM controle_mesas.usuarios u JOIN controle_mesas.empresas e ON e.id = u.empresa_id WHERE u.id = $1`, [id]);
   return rows[0];
 }
@@ -179,6 +179,21 @@ app.get('/api/eu', (req, res) => res.json(req.usuario));
 app.post('/api/logout', async (req, res) => {
   await pool.query('DELETE FROM controle_mesas.sessoes WHERE token_hash = $1', [sha(lerToken(req))]);
   res.clearCookie('sessao', opcoesCookie(req)).json({ ok: true });
+});
+
+// Cores do restaurante. O fundo precisa deixar o texto legível em cada modo.
+app.put('/api/cores', soAdmin, async (req, res) => {
+  const cores = {};
+  for (const nome of ['principal', 'escuro', 'claro']) {
+    const cor = String(req.body?.[nome] ?? '').toLowerCase();
+    if (!/^#[0-9a-f]{6}$/.test(cor)) return res.status(400).json({ error: 'Cor inválida' });
+    cores[nome] = cor;
+  }
+  const claridade = (hex) => [0.299, 0.587, 0.114].reduce((s, peso, i) => s + peso * parseInt(hex.slice(1 + i * 2, 3 + i * 2), 16), 0);
+  if (claridade(cores.escuro) > 80) return res.status(400).json({ error: 'O fundo do modo escuro precisa ser uma cor escura' });
+  if (claridade(cores.claro) < 180) return res.status(400).json({ error: 'O fundo do modo claro precisa ser uma cor clara' });
+  await pool.query('UPDATE controle_mesas.empresas SET cores = $1 WHERE id = $2', [JSON.stringify(cores), req.empresa]);
+  res.json({ cores });
 });
 
 app.get('/api/equipe', soAdmin, async (req, res) => {

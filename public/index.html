@@ -28,7 +28,7 @@
 </div>
 <div id="sistema" class="hidden">
 <nav class="tabs">
-<button class="active" data-tab="mesas">Mesas</button><button data-tab="produtos">Produtos</button><button data-tab="relatorios">Relatórios</button><button data-tab="equipe">Equipe</button>
+<button class="active" data-tab="mesas">Mesas</button><button data-tab="produtos">Produtos</button><button data-tab="relatorios">Relatórios</button><button data-tab="equipe">Equipe</button><button data-tab="aparencia">Aparência</button>
 </nav>
 <section id="mesas">
 <div class="row"><h2>Mesas</h2><div class="counter admin"><button class="secondary" id="menosMesa">− Mesa</button><button id="maisMesa">+ Mesa</button></div></div>
@@ -58,6 +58,16 @@
 <button>Criar login</button></form>
 <div class="panel" id="equipeLista"></div>
 </section>
+<section id="aparencia" class="hidden">
+<h2>Aparência</h2>
+<form id="coresForm" class="panel">
+<label class="field cor">Cor dos botões e destaques<input type="color" name="principal"></label>
+<label class="field cor">Fundo do modo escuro<input type="color" name="escuro"></label>
+<label class="field cor">Fundo do modo claro<input type="color" name="claro"></label>
+<div class="counter"><button>Salvar cores</button><button type="button" class="secondary" id="coresPadrao">Voltar ao padrão</button></div>
+</form>
+<p class="note">As cores valem para toda a equipe do restaurante.</p>
+</section>
 <section id="detail" class="hidden">
 <div class="row"><button class="secondary" onclick="showTab('mesas')">← Voltar às mesas</button><span id="tableStatus" class="muted"></span></div>
 <div class="row"><h2 id="tableTitle">Mesa</h2><div class="counter"><select id="pagamento"><option>Pix</option><option>Dinheiro</option><option>Crédito</option><option>Débito</option></select><button class="danger" onclick="closeTable()">Fechar conta</button></div></div>
@@ -74,5 +84,6 @@
 <script src="/produtos/produtos.js"></script>
 <script src="/relatorios/relatorios.js"></script>
 <script src="/equipe/equipe.js"></script>
+<script src="/compartilhado/cores.js"></script>
 <script src="/login/login.js"></script>
 </body></html>
