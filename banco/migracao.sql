@@ -47,6 +47,7 @@ CREATE TABLE IF NOT EXISTS controle_mesas.empresas (
   id serial PRIMARY KEY,
   nome text NOT NULL
 );
+ALTER TABLE controle_mesas.empresas ADD COLUMN IF NOT EXISTS cores jsonb;
 CREATE TABLE IF NOT EXISTS controle_mesas.usuarios (
   id serial PRIMARY KEY,
   empresa_id int NOT NULL REFERENCES controle_mesas.empresas(id),

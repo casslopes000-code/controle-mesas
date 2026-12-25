@@ -5,6 +5,7 @@ function abrirSistema(u) {
   document.getElementById('sair').classList.remove('hidden');
   document.getElementById('quem').textContent = `${u.empresa} · ${u.nome}`;
   document.body.classList.toggle('garcom', u.papel !== 'admin');
+  aplicarCores(u.cores);
   atualizar();
 }
 
@@ -30,6 +31,8 @@ document.querySelectorAll('.tabs button').forEach(b => {
   b.onclick = async () => {
     showTab(b.dataset.tab);
     try {
+      if (b.dataset.tab === 'aparencia') preencherCores();
+      else aplicarCores(usuario.cores); // descarta cores não salvas
       if (b.dataset.tab === 'equipe') await carregarEquipe();
       if (b.dataset.tab === 'relatorios') {
         [sales, drinks] = await Promise.all([api('/api/vendas'), api('/api/relatorios/bebidas')]);
