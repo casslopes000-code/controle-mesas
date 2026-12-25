@@ -52,3 +52,8 @@ button.danger{background:#742020}
 .janela h3{margin:0 0 8px}
 .janela p{margin:0;color:var(--muted)}
 .janela .acoes{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}
+
+#tema{display:inline-flex;align-items:center;gap:7px;background:var(--panel);color:var(--txt);border:1px solid var(--borda2)}
+#tema svg{width:18px;height:18px;fill:currentColor;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#tema .sol{color:#b7791f}
+#tema .lua{color:#2b2f5e}
