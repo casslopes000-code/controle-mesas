@@ -46,3 +46,9 @@ button.danger{background:#742020}
 .brand{font-size:19px}
 .barrow{grid-template-columns:90px 1fr 35px}}
 
+
+.janela{background:var(--panel);color:var(--txt);border:1px solid var(--line);border-radius:16px;padding:20px;width:min(420px,calc(100% - 32px))}
+.janela::backdrop{background:rgba(0,0,0,.6)}
+.janela h3{margin:0 0 8px}
+.janela p{margin:0;color:var(--muted)}
+.janela .acoes{display:flex;justify-content:flex-end;gap:8px;margin-top:16px}

@@ -5,7 +5,7 @@ async function addProduct() {
   const categoria = document.getElementById('pcat').value.trim() || 'Outros';
   const estoque = Number(document.getElementById('pstock').value);
   if (!nome || raw === '' || !Number.isFinite(preco) || preco < 0) {
-    alert('Informe o nome e um preço válido.');
+    aviso('Dados incompletos', 'Informe o nome e um preço válido.');
     return;
   }
   const salvo = await gravar(() => api('/api/produtos', 'POST', { nome, preco, categoria, estoque }));
@@ -32,15 +32,22 @@ function renderProducts() {
 }
 
 async function removeProduct(id) {
-  if (!confirm('Excluir este produto? Ele também sai dos pedidos abertos.')) return;
+  if (!await dialogo({ titulo: 'Excluir este produto?', texto: 'Ele também sai dos pedidos abertos.', ok: 'Excluir', perigo: true })) return;
   await gravar(() => api(`/api/produtos/${id}`, 'DELETE'));
 }
 
 async function editProduct(id) {
   const p = products.find(x => Number(x.id) === id);
-  const nome = prompt('Nome', p.nome); if (nome === null) return;
-  const categoria = prompt('Categoria', p.categoria); if (categoria === null) return;
-  const preco = prompt('Preço (R$)', p.preco); if (preco === null) return;
-  const estoque = prompt('Quantidade em estoque', p.estoque); if (estoque === null) return;
-  await gravar(() => api(`/api/produtos/${id}`, 'PUT', { nome, categoria, preco: preco.replace(',', '.'), estoque }));
+  const dados = await dialogo({
+    titulo: 'Editar produto',
+    ok: 'Salvar',
+    campos: [
+      { nome: 'nome', rotulo: 'Nome', valor: p.nome },
+      { nome: 'categoria', rotulo: 'Categoria', valor: p.categoria },
+      { nome: 'preco', rotulo: 'Preço (R$)', valor: p.preco, tipo: 'number', passo: '.01' },
+      { nome: 'estoque', rotulo: 'Quantidade em estoque', valor: p.estoque, tipo: 'number' },
+    ],
+  });
+  if (!dados) return;
+  await gravar(() => api(`/api/produtos/${id}`, 'PUT', dados));
 }

@@ -36,7 +36,7 @@ document.querySelectorAll('.tabs button').forEach(b => {
         renderReports();
       }
     } catch (err) {
-      alert('Não foi possível carregar: ' + err.message);
+      aviso('Não foi possível carregar', err.message);
     }
   };
 });

@@ -7,7 +7,7 @@ async function carregarEquipe() {
 }
 
 async function removerLogin(id) {
-  if (!confirm('Excluir este login?')) return;
+  if (!await dialogo({ titulo: 'Excluir este login?', ok: 'Excluir', perigo: true })) return;
   await gravar(() => api(`/api/equipe/${id}`, 'DELETE'));
   await carregarEquipe();
 }
