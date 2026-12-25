@@ -29,7 +29,7 @@ async function gravar(acao) {
   try {
     return await acao();
   } catch (err) {
-    alert('Não foi possível salvar: ' + err.message);
+    aviso('Não foi possível salvar', err.message);
     return null;
   } finally {
     gravando--;

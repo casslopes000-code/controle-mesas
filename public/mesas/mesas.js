@@ -49,7 +49,10 @@ function openTable(id) {
   atualizar();
 }
 
-async function changeQty(produtoId, delta) {
+// Os pedidos são enviados um de cada vez, na ordem dos toques.
+let fila = Promise.resolve();
+
+function changeQty(produtoId, delta) {
   const mesa = mesaAberta;
   const t = tables.find(m => Number(m.id) === Number(mesa));
   const prod = products.find(p => Number(p.id) === Number(produtoId));
@@ -75,10 +78,25 @@ async function changeQty(produtoId, delta) {
     });
   }
 
-  await gravar(() => api(`/api/mesas/${mesa}`, 'PUT', {
-    itens: atuais,
-    status: atuais.length > 0 ? 'ocupada' : 'livre',
-  }));
+  // Mostra na hora; o servidor é atualizado em seguida.
+  t.itens = atuais;
+  t.total = atuais.reduce((s, i) => s + i.preco * i.quantidade, 0);
+  t.status = atuais.length > 0 ? 'ocupada' : 'livre';
+  render();
+
+  gravando++;
+  versao++;
+  fila = fila.then(async () => {
+    try {
+      await api(`/api/mesas/${mesa}`, 'PUT', { itens: atuais, status: t.status });
+    } catch (err) {
+      aviso('Não foi possível salvar', err.message);
+    } finally {
+      gravando--;
+      versao++;
+      await atualizar(); // só recarrega quando não há mais nada na fila
+    }
+  });
 }
 
 function renderDetail() {
@@ -118,10 +136,11 @@ async function closeTable() {
   const t = tables.find(m => Number(m.id) === Number(mesa));
   const items = itensDe(t);
   if (!items.length) {
-    alert('Esta mesa não tem itens.');
+    aviso('Esta mesa não tem itens');
     return;
   }
-  if (!confirm(`Fechar a conta de ${money(conta(t).total)}?`)) return;
+  if (!await dialogo({ titulo: `Fechar a conta de ${money(conta(t).total)}?`, ok: 'Fechar conta' })) return;
+  await fila;
   const venda = await gravar(() => api('/api/vendas', 'POST', {
     mesa_id: mesa,
     pagamento: document.getElementById('pagamento').value,
@@ -135,11 +154,11 @@ async function closeTable() {
   }));
   if (!venda) return;
   showTab('mesas');
-  alert(`Conta fechada: ${money(venda.total)}`);
+  aviso('Conta fechada', money(venda.total));
 }
 
 document.getElementById('maisMesa').onclick = () => gravar(() => api('/api/mesas', 'POST'));
-document.getElementById('menosMesa').onclick = () => {
+document.getElementById('menosMesa').onclick = async () => {
   const ultima = tables.at(-1);
-  if (ultima && confirm(`Remover a mesa ${numeroDe(ultima.id)}?`)) gravar(() => api(`/api/mesas/${Number(ultima.id)}`, 'DELETE'));
+  if (ultima && await dialogo({ titulo: `Remover a mesa ${numeroDe(ultima.id)}?`, ok: 'Remover', perigo: true })) gravar(() => api(`/api/mesas/${Number(ultima.id)}`, 'DELETE'));
 };
