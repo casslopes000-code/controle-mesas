@@ -274,13 +274,14 @@ app.put('/api/mesas/:id', async (req, res) => {
     }
 
     const estadoRes = await client.query(
-      `INSERT INTO controle_mesas.mesas_estado (mesa_id, itens, total, atualizado_em)
-       VALUES ($1, $2::jsonb, 0, CURRENT_TIMESTAMP)
+      `INSERT INTO controle_mesas.mesas_estado AS me (mesa_id, itens, total, atualizado_em, garcom_id)
+       VALUES ($1, $2::jsonb, 0, CURRENT_TIMESTAMP, $3)
        ON CONFLICT (mesa_id) DO UPDATE
        SET itens = EXCLUDED.itens,
+           garcom_id = CASE WHEN me.itens = '[]'::jsonb THEN EXCLUDED.garcom_id ELSE COALESCE(me.garcom_id, EXCLUDED.garcom_id) END,
            atualizado_em = CURRENT_TIMESTAMP
        RETURNING mesa_id, itens, total, atualizado_em`,
-      [mesaId, JSON.stringify(itens)]
+      [mesaId, JSON.stringify(itens), req.usuario.id]
     );
 
     await client.query('COMMIT');
@@ -417,7 +418,7 @@ app.delete('/api/produtos/:id', soAdmin, async (req, res) => {
 app.get('/api/vendas', soAdmin, async (req, res) => {
   try {
     const { rows } = await pool.query(
-      `SELECT id, mesa_id, itens, total::numeric(10,2) AS total, pagamento, criado_em
+      `SELECT id, mesa_id, itens, total::numeric(10,2) AS total, acrescimo, garcom_id, garcom_nome, pagamento, criado_em
        FROM controle_mesas.vendas
        WHERE empresa_id = $1
        ORDER BY criado_em DESC, id DESC`,
@@ -442,7 +443,7 @@ app.post('/api/vendas', async (req, res) => {
 
     // Os itens vêm do banco e a mesa fica travada: dois aparelhos não fecham a mesma conta.
     const mesaRes = await client.query(
-      `SELECT me.itens FROM controle_mesas.mesas m JOIN controle_mesas.mesas_estado me ON me.mesa_id = m.id
+      `SELECT me.itens, me.garcom_id FROM controle_mesas.mesas m JOIN controle_mesas.mesas_estado me ON me.mesa_id = m.id
        WHERE m.id = $1 AND m.empresa_id = $2 FOR UPDATE`,
       [mesaId, req.empresa]);
     const itensSolicitados = normalizarItens(mesaRes.rows[0]?.itens);
@@ -504,11 +505,21 @@ app.post('/api/vendas', async (req, res) => {
 
     const totalArredondado = Number(totalVenda.toFixed(2));
 
+    // Conta em centavos para os 10% não sofrerem erro de arredondamento.
+    const acrescimo = req.body?.acrescimo === true ? Math.round(Math.round(totalArredondado * 100) / 10) / 100 : 0;
+    const totalComAcrescimo = Number((totalArredondado + acrescimo).toFixed(2));
+
+    // A venda é de quem abriu a mesa; se não der para saber, de quem fechou a conta.
+    const garcom = (await client.query(
+      `SELECT id, nome FROM controle_mesas.usuarios WHERE empresa_id = $1 AND id IN ($2, $3)
+       ORDER BY (id = $2) DESC NULLS LAST LIMIT 1`,
+      [req.empresa, mesaRes.rows[0].garcom_id, req.usuario.id])).rows[0];
+
     const vendaRes = await client.query(
-      `INSERT INTO controle_mesas.vendas (mesa_id, itens, total, empresa_id, pagamento)
-       VALUES ($1, $2::jsonb, $3, $4, $5)
-       RETURNING id, mesa_id, itens, total::numeric(10,2) AS total, criado_em`,
-      [mesaId, JSON.stringify(itensConfirmados), totalArredondado, req.empresa, pagamento]
+      `INSERT INTO controle_mesas.vendas (mesa_id, itens, total, empresa_id, pagamento, acrescimo, garcom_id, garcom_nome)
+       VALUES ($1, $2::jsonb, $3, $4, $5, $6, $7, $8)
+       RETURNING id, mesa_id, itens, total::numeric(10,2) AS total, acrescimo, garcom_nome, criado_em`,
+      [mesaId, JSON.stringify(itensConfirmados), totalComAcrescimo, req.empresa, pagamento, acrescimo, garcom.id, garcom.nome]
     );
 
     if (mesaId && Number.isInteger(mesaId) && mesaId > 0) {

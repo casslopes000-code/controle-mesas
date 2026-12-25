@@ -66,6 +66,11 @@ ALTER TABLE controle_mesas.mesas ADD COLUMN IF NOT EXISTS ativa boolean NOT NULL
 ALTER TABLE controle_mesas.produtos ADD COLUMN IF NOT EXISTS empresa_id int REFERENCES controle_mesas.empresas(id);
 ALTER TABLE controle_mesas.vendas ADD COLUMN IF NOT EXISTS empresa_id int REFERENCES controle_mesas.empresas(id);
 ALTER TABLE controle_mesas.vendas ADD COLUMN IF NOT EXISTS pagamento text;
+-- Garçom que abriu a mesa. O nome fica gravado na venda para o relatório não mudar se o login for excluído.
+ALTER TABLE controle_mesas.mesas_estado ADD COLUMN IF NOT EXISTS garcom_id int;
+ALTER TABLE controle_mesas.vendas ADD COLUMN IF NOT EXISTS garcom_id int;
+ALTER TABLE controle_mesas.vendas ADD COLUMN IF NOT EXISTS garcom_nome text;
+ALTER TABLE controle_mesas.vendas ADD COLUMN IF NOT EXISTS acrescimo numeric(10,2) NOT NULL DEFAULT 0;
 
 -- O número da mesa passa a ser único por empresa, e não no banco inteiro.
 DO $$

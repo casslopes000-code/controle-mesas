@@ -45,7 +45,7 @@
 </div></div><div id="productList"></div>
 </section>
 <section id="relatorios" class="hidden">
-<h2>Relatórios</h2><div class="panel row periodo"><label class="field">De<input type="date" id="de"></label><label class="field">Até<input type="date" id="ate"></label></div><div class="statgrid" id="stats"></div><div class="panel"><h3>Produtos mais vendidos</h3><div id="ranking"></div></div><div class="panel"><h3>Faturamento por dia</h3><div id="dias"></div></div><div class="panel"><h3>Formas de pagamento</h3><div id="pagamentos"></div></div><div class="panel"><h3>Bebidas (banco)</h3><div id="drinks"></div></div>
+<h2>Relatórios</h2><div class="panel row periodo"><label class="field">De<input type="date" id="de"></label><label class="field">Até<input type="date" id="ate"></label></div><div class="statgrid" id="stats"></div><div class="panel"><h3>Vendas por garçom</h3><div id="garcons"></div></div><div class="panel"><h3>Produtos mais vendidos</h3><div id="ranking"></div></div><div class="panel"><h3>Faturamento por dia</h3><div id="dias"></div></div><div class="panel"><h3>Formas de pagamento</h3><div id="pagamentos"></div></div><div class="panel"><h3>Bebidas (banco)</h3><div id="drinks"></div></div>
 <p class="note">Os relatórios consideram todas as contas fechadas e salvas no servidor.</p>
 </section>
 <section id="equipe" class="hidden">
@@ -62,7 +62,7 @@
 <div class="row"><button class="secondary" onclick="showTab('mesas')">← Voltar às mesas</button><span id="tableStatus" class="muted"></span></div>
 <div class="row"><h2 id="tableTitle">Mesa</h2><div class="counter"><select id="pagamento"><option>Pix</option><option>Dinheiro</option><option>Crédito</option><option>Débito</option></select><button class="danger" onclick="closeTable()">Fechar conta</button></div></div>
 <div class="panel"><h3>Cardápio</h3><div id="menu"></div></div>
-<div class="panel"><h3>Pedido da mesa</h3><div id="order"></div><div class="row" style="margin-top:14px"><b>Total</b><span class="total" id="total">R$ 0,00</span></div></div>
+<div class="panel"><h3>Pedido da mesa</h3><div id="order"></div><label class="servico"><span><input type="checkbox" id="acrescimo"> Acréscimo de 10%</span><b id="valorAcrescimo"></b></label><div class="row" style="margin-top:14px"><b>Total</b><span class="total" id="total">R$ 0,00</span></div></div>
 </section>
 <p class="note">Os dados ficam salvos no servidor e a tela se atualiza a cada poucos segundos. </p>
 </div>
