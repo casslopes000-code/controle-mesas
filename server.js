@@ -447,7 +447,7 @@ app.get('/api/vendas', soAdmin, async (req, res) => {
 });
 
 // Baixa estoque com FOR UPDATE, registra venda e limpa mesa
-app.post('/api/vendas', async (req, res) => {
+app.post('/api/vendas', soAdmin, async (req, res) => {
   const mesaId = Number(req.body?.mesa_id);
   const pagamento = ['Pix', 'Dinheiro', 'Crédito', 'Débito'].includes(req.body?.pagamento) ? req.body.pagamento : null;
   if (!Number.isInteger(mesaId) || mesaId <= 0) return res.status(400).json({ error: 'Mesa inválida' });
